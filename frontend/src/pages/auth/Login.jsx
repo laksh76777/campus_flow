@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  Sparkles,
   CheckCircle2,
 } from "lucide-react";
 
@@ -18,8 +17,6 @@ import { useAuth } from "../../context/authContextDef";
 
 export default function Login() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialRole = searchParams.get("role") === "admin" ? "admin" : "student";
-  const [role, setRole] = useState(initialRole);
 
   const navigate = useNavigate();
   const { login, isAuthenticated, userRole, loading: authLoading } = useAuth();
@@ -30,12 +27,12 @@ export default function Login() {
     const redirectPath = searchParams.get("redirect");
     const fallback = actualRole === "admin" ? "/admin-dashboard" : "/student-dashboard";
     if (!redirectPath || redirectPath === "/" || redirectPath === "/login" || !redirectPath.startsWith("/")) return fallback;
-    const isStudentRoute =
-      redirectPath.startsWith("/student") ||
-      redirectPath.startsWith("/placement-drives") ||
-      redirectPath.startsWith("/my-applications") ||
-      redirectPath.startsWith("/notifications");
-    const isAdminRoute = redirectPath.startsWith("/admin");
+    const pathname = redirectPath.split(/[?#]/, 1)[0].toLowerCase().replace(/\/$/, "");
+    const isStudentRoute = ["/student-dashboard", "/student-profile", "/student-support",
+      "/placement-drives", "/my-applications", "/notifications"].includes(pathname);
+    const isAdminRoute = ["/admin", "/admin-dashboard", "/admin/drives",
+      "/admin/automated-placement-drives", "/admin/companies", "/admin/applications",
+      "/admin/support", "/admin/students", "/admin/analytics"].includes(pathname);
     if (actualRole === "admin" && isAdminRoute) return redirectPath;
     if (actualRole === "student" && isStudentRoute) return redirectPath;
     return fallback;
@@ -47,14 +44,9 @@ export default function Login() {
       navigate(resolveDestination(userRole), { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, userRole, authLoading, navigate]);
+  }, [isAuthenticated, userRole, authLoading, navigate, searchParams]);
 
-  useEffect(() => {
-    const queryRole = searchParams.get("role");
-    if (queryRole === "admin" || queryRole === "student") {
-      setRole(queryRole);
-    }
-  }, [searchParams]);
+  const role = searchParams.get("role") === "admin" ? "admin" : "student";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -67,7 +59,6 @@ export default function Login() {
     const account = demoRole === "admin"
       ? { email: "admin@campusflow.edu", password: "Admin@12345", redirect: "/admin-dashboard" }
       : { email: "student@campusflow.edu", password: "Student@12345", redirect: "/student-dashboard" };
-    setRole(demoRole);
     setSearchParams({ role: demoRole, redirect: account.redirect });
     setEmail(account.email);
     setPassword(account.password);
@@ -77,9 +68,10 @@ export default function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (loading || authLoading) return;
     setError("");
 
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setError("Please fill in both email and password.");
       return;
     }
@@ -107,21 +99,17 @@ export default function Login() {
         returnedUser?.role ||
         (resData?.data?.admin ? "admin" : role);
 
-      const loggedUser = returnedUser || {
-        fullName: actualRole === "admin" ? "Placement Officer (Admin)" : "Student User",
-        email,
-        role: actualRole,
-      };
-
-      if (token) {
-        login(token, loggedUser, actualRole);
+      if (!token || !returnedUser || actualRole !== role) {
+        setError("We could not start your session. Please try again.");
+        return;
       }
+      login(token, returnedUser, actualRole);
 
       toast.success(
-        `Welcome back, ${loggedUser.fullName || (actualRole === "admin" ? "Admin" : "Student")}!`
+        `Welcome back, ${returnedUser.fullName || (actualRole === "admin" ? "Admin" : "Student")}!`
       );
 
-      navigate(resolveDestination(actualRole), { replace: true });
+
     } catch (err) {
       const msg =
         err.response?.data?.message ||
@@ -144,7 +132,7 @@ export default function Login() {
       <div className="pointer-events-none absolute -bottom-20 -right-20 h-96 w-96 rounded-full bg-gradient-to-tl from-orange-400/25 via-amber-300/20 to-transparent blur-3xl filter" />
       <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[450px] w-[450px] rounded-full bg-amber-300/15 blur-[120px]" />
 
-      <div className="relative z-10 w-full max-w-[420px] my-auto">
+      <div className="relative z-10 w-full max-w-md my-auto">
         {/* Brand Header */}
         <div className="mb-3 text-center">
           <Link
@@ -178,30 +166,25 @@ export default function Login() {
         </div>
 
         {/* Main Card (Light Theme - Centered & Optimized Height) */}
-        <div className="rounded-3xl border border-slate-200/90 bg-white/95 p-5 shadow-xl shadow-orange-950/5 backdrop-blur-sm sm:p-6">
+        <div className="rounded-3xl border border-slate-200/90 bg-white/95 p-6 shadow-xl shadow-orange-950/5 backdrop-blur-sm sm:p-8">
           <div className="text-center">
-            <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[11px] font-semibold text-orange-800 shadow-2xs">
-              <Sparkles className="h-3 w-3 text-orange-600" />
-              <span>Authorized Portal Access</span>
-            </span>
-            <h2 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-              Sign In to Portal
-            </h2>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Select your role to access your personalized placement dashboard
+            <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+              Sign in to CampusFlow
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Choose Student or Admin / TPO to continue.
             </p>
           </div>
 
           {/* Role Segmented Tabs (Light Theme) */}
-          <div className="mt-3.5 grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-slate-100/80 p-1">
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-slate-100/80 p-1">
             <button
-              type="button"
+              type="button" aria-pressed={role === "student"} disabled={loading || authLoading}
               onClick={() => {
-                setRole("student");
                 setError("");
-                setSearchParams({ role: "student", redirect: "/student-dashboard" });
+                setSearchParams({ role: "student", ...(searchParams.has("redirect") ? { redirect: searchParams.get("redirect") } : {}) }, { replace: true });
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl min-h-11 py-2 text-sm font-bold transition-all duration-200 ${
                 role === "student"
                   ? "bg-gradient-to-r from-orange-600 via-rose-600 to-indigo-700 text-white shadow-sm shadow-orange-600/25 ring-1 ring-orange-500/20"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
@@ -212,13 +195,12 @@ export default function Login() {
             </button>
 
             <button
-              type="button"
+              type="button" aria-pressed={role === "admin"} disabled={loading || authLoading}
               onClick={() => {
-                setRole("admin");
                 setError("");
-                setSearchParams({ role: "admin", redirect: "/admin-dashboard" });
+                setSearchParams({ role: "admin", ...(searchParams.has("redirect") ? { redirect: searchParams.get("redirect") } : {}) }, { replace: true });
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-bold transition-all duration-200 ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl min-h-11 py-2 text-sm font-bold transition-all duration-200 ${
                 role === "admin"
                   ? "bg-gradient-to-r from-red-800 via-orange-700 to-amber-600 text-white shadow-sm shadow-orange-700/25 ring-1 ring-amber-500/20"
                   : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
@@ -231,16 +213,16 @@ export default function Login() {
 
           {/* Error Alert */}
           {error && (
-            <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 animate-in fade-in">
+            <div role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 animate-in fade-in">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-500 mt-1 shrink-0" />
               <div className="flex-1">{error}</div>
             </div>
           )}
 
           {/* Form */}
-          <form onSubmit={handleLogin} className="mt-3.5 space-y-3">
+          <form onSubmit={handleLogin} className="mt-5 space-y-3">
             <div>
-              <label htmlFor="login-field-1" className="mb-1 block text-[11px] font-semibold text-slate-700">
+              <label htmlFor="login-field-1" className="mb-1 block text-sm font-semibold text-slate-700">
                 {role === "student" ? "College Email or USN" : "Admin Official Email Address"}
               </label>
               <div className="relative">
@@ -255,14 +237,14 @@ export default function Login() {
                   placeholder={role === "student" ? "name@college.edu or USN" : "name@college.edu"}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-xs sm:text-sm text-slate-900 placeholder-slate-400 transition focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 min-h-11 py-2 pr-3 pl-9 text-xs sm:text-sm text-slate-900 placeholder-slate-400 transition focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <label htmlFor="login-field-2" className="text-[11px] font-semibold text-slate-700">Password</label>
+                <label htmlFor="login-field-2" className="text-sm font-semibold text-slate-700">Password</label>
                 <Link
                   to={`/forgot-password?role=${role}`}
                   className="text-[10px] font-medium text-orange-600 hover:text-orange-700 hover:underline cursor-pointer"
@@ -275,16 +257,16 @@ export default function Login() {
                   <Lock className="h-4 w-4" />
                 </div>
                 <input id="login-field-2"
-                  type={showPassword ? "text" : "password"}
+                  type={showPassword ? "text" : "password"} autoComplete="current-password"
                   required
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-9 pl-9 text-xs sm:text-sm text-slate-900 placeholder-slate-400 transition focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 min-h-11 py-2 pr-9 pl-9 text-xs sm:text-sm text-slate-900 placeholder-slate-400 transition focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:outline-none"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -294,7 +276,7 @@ export default function Login() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || authLoading}
               className={`mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs sm:text-sm font-bold text-white shadow-md transition-all duration-200 active:scale-[0.99] disabled:opacity-60 ${
                 role === "admin"
                   ? "bg-gradient-to-r from-red-800 via-orange-700 to-amber-600 hover:from-red-700 hover:via-orange-600 hover:to-amber-500 shadow-orange-700/20"
@@ -302,7 +284,7 @@ export default function Login() {
               }`}
             >
               {loading ? (
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                <span role="status">Signing in…</span>
               ) : (
                 <>
                   <span>Sign In as {role === "admin" ? "Placement Admin" : "Student"}</span>
@@ -340,7 +322,7 @@ export default function Login() {
           )}
 
           {/* Register Link */}
-          <div className="mt-3 text-center text-[11px] text-slate-500">
+          <div className="mt-3 text-center text-sm text-slate-500">
             Don&apos;t have a student account yet?{" "}
             <Link
               to="/signup"
@@ -355,7 +337,7 @@ export default function Login() {
         <div className="mt-2.5 text-center">
           <Link
             to="/"
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 transition hover:text-slate-800"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 transition hover:text-slate-800"
           >
             ← Return to College Homepage
           </Link>

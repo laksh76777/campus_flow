@@ -718,7 +718,8 @@ export default function StudentDashboard() {
   const sessionName = studentProfile?.placementSession?.name || (studentProfile?.graduationYear ? `Class of ${studentProfile.graduationYear} Placement Session` : "Session Pending");
 
   return (
-    <div className="min-h-screen bg-canvas text-slate-900 flex antialiased">
+    <div className="min-h-screen bg-linear-to-b from-brand-50/65 via-canvas to-canvas text-slate-900 flex antialiased">
+      <a className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-slate-900 focus:px-4 focus:py-3 focus:text-white" href="#main-content">Skip to main content</a>
       {/* 
         Responsive Sidebar: 
         On desktop (>= 1024px), it is a normal flex child (sticky, w-64 xl:w-72), so it CANNOT overlap content!
@@ -751,7 +752,7 @@ export default function StudentDashboard() {
         />
 
         {/* Page Content Body */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full max-w-7xl mx-auto">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 lg:p-8 w-full max-w-7xl mx-auto">
           {/* Keyed wrapper: each tab fades in on navigation */}
           <div key={activeTab} className="animate-page space-y-6">
           {/* TAB 1: OVERVIEW */}

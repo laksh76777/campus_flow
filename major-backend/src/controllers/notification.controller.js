@@ -22,6 +22,7 @@ import {
     reconfigureTransporter
 } from "../utils/mailService.js";
 import { processDueReminders } from "../services/reminderScheduler.service.js";
+import { EligibilityService } from "../services/eligibility.service.js";
 
 export const getMyNotifications = asyncHandler(async (req, res) => {
     const userId = req.user._id;
@@ -143,7 +144,7 @@ const resolveAudienceRecipients = async ({
     driveId,
     targetStudentId
 }) => {
-    if (!["all", "branch", "program", "session", "drive_applicants", "student"].includes(targetAudience)) {
+    if (!["all", "branch", "program", "session", "drive_applicants", "drive_eligible", "student"].includes(targetAudience)) {
         throw new ApiError(400, "Unsupported announcement audience selection");
     }
 
@@ -174,6 +175,37 @@ const resolveAudienceRecipients = async ({
         }
 
         if (profile.user.isActive !== false) {
+            recipientList.push({
+                userId: profile.user._id,
+                fullName: profile.user.fullName,
+                email: profile.user.email || profile.collegeEmail,
+                branch: profile.branch,
+                course: profile.course,
+                enrollmentNumber: profile.enrollmentNumber
+            });
+        }
+    } else if (targetAudience === "drive_eligible") {
+        if (!mongoose.isValidObjectId(driveId)) throw new ApiError(400, "Select a placement drive");
+        const drive = await PlacementDrive.findOne({
+            _id: driveId,
+            isActive: true,
+            isDeleted: { $ne: true },
+            isPlacementCompleted: { $ne: true },
+            applicationDeadline: { $gt: new Date() }
+        });
+        if (!drive) throw new ApiError(400, "Select an active drive with a future deadline");
+
+        const cohort = drive.placementSession
+            ? { placementSession: drive.placementSession }
+            : { graduationYear: drive.graduationYear };
+        const [profiles, applications] = await Promise.all([
+            StudentProfile.find(cohort).populate("user", "fullName email isActive").lean(),
+            Application.find({ placementDrive: drive._id, status: { $ne: "withdrawn" } }).select("student").lean(),
+        ]);
+        const applicantIds = new Set(applications.map(({ student }) => String(student)));
+        for (const profile of profiles) {
+            if (!profile.user || profile.user.isActive === false || applicantIds.has(String(profile._id))) continue;
+            if (!EligibilityService.evaluate(profile, drive).isEligible) continue;
             recipientList.push({
                 userId: profile.user._id,
                 fullName: profile.user.fullName,
@@ -445,6 +477,7 @@ export const broadcastAnnouncement = asyncHandler(async (req, res) => {
                         studentName: recipient.fullName,
                         title: title.trim(),
                         message: message.trim(),
+                        placementOpportunity: targetAudience === "drive_eligible",
                         priority: type === "urgent" ? "urgent" : "announcement"
                     }).catch(() => ({ accepted: false }))
                 ));

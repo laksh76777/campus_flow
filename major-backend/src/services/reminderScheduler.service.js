@@ -86,8 +86,7 @@ export const syncDriveReminders = async (driveId) => {
             offsetHours,
             scheduledTime: new Date(deadline.getTime() - offsetHours * 3600 * 1000),
             idempotencyKey: buildIdempotencyKey(drive._id, offsetHours, deadline),
-        }))
-        .filter((job) => job.scheduledTime > now);
+        }));
     const desiredKeys = desired.map((job) => job.idempotencyKey);
 
     // Invalidate anything pending that the current drive settings no longer call for
@@ -98,6 +97,8 @@ export const syncDriveReminders = async (driveId) => {
 
     let scheduledCount = 0;
     for (const job of desired) {
+        // Preserve due jobs and their retry time when an unrelated edit syncs the drive.
+        if (job.scheduledTime <= now) continue;
         try {
             const result = await ReminderJob.updateOne(
                 { idempotencyKey: job.idempotencyKey },

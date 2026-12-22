@@ -7,9 +7,10 @@ import CollegeShowcase from "./CollegeShowcase.jsx";
 
 function IndexHome() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-canvas text-slate-900">
+      <a className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-slate-900 focus:px-4 focus:py-3 focus:text-white" href="#main-content">Skip to main content</a>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <Home />
         <CollegeShowcase />
         <PlatformFeatures />

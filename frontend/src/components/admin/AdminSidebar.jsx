@@ -15,6 +15,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
 import { SidebarGroupLabel, SidebarNavItem } from "../ui/SidebarNav";
 import useOverlay from "../../hooks/useOverlay";
 
@@ -62,13 +63,30 @@ export default function AdminSidebar({
   onLogout,
 }) {
   const navigate = useNavigate();
+  const drawerRef = useRef(null);
   useOverlay(isOpen, () => setIsOpen(false));
+  useEffect(() => {
+    if (!isOpen) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => { if (desktop.matches) setIsOpen(false); };
+    const drawer = drawerRef.current;
+    if (desktop.matches) {
+      closeOnDesktop();
+      return;
+    }
+    drawer.showModal();
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => {
+      drawer.close();
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
+  }, [isOpen, setIsOpen]);
 
   const displayName = adminUser?.fullName || "Placement Administrator";
   const displayEmail = adminUser?.email || "Admin account";
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-slate-950 text-slate-300 select-none">
+    <div className="flex h-full flex-col bg-linear-to-b from-slate-900 to-slate-950 text-slate-300">
       {/* Brand */}
       <div className="shrink-0">
         <div className="flex h-16 items-center justify-between gap-2 border-b border-white/[0.06] px-4">
@@ -101,7 +119,7 @@ export default function AdminSidebar({
             type="button"
             aria-label="Close navigation drawer"
             onClick={() => setIsOpen(false)}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white lg:hidden"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-white/10 hover:text-white lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
@@ -172,28 +190,26 @@ export default function AdminSidebar({
 
   return (
     <>
-      <aside className="sticky top-0 z-20 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-900 bg-slate-950 lg:flex xl:w-72">
+      <aside className="sticky top-0 z-20 hidden h-dvh w-64 shrink-0 flex-col border-r border-slate-900 bg-slate-950 lg:flex xl:w-72">
         {sidebarContent}
       </aside>
 
       {isOpen && (
-        <div
-          className="fixed inset-0 z-50 flex lg:hidden"
-          role="dialog"
-          aria-modal="true"
+        <dialog
+          id="admin-navigation-drawer"
+          ref={drawerRef}
+          className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-72 max-w-[85vw] overflow-hidden bg-slate-950 shadow-2xl backdrop:bg-slate-950/60 motion-safe:animate-in motion-safe:slide-in-from-left motion-safe:duration-200"
           aria-label="Admin navigation"
+          onCancel={(event) => {
+            event.preventDefault();
+            setIsOpen(false);
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setIsOpen(false);
+          }}
         >
-          <button
-            type="button"
-            aria-label="Close admin navigation drawer"
-            tabIndex={-1}
-            className="cf-backdrop"
-            onClick={() => setIsOpen(false)}
-          />
-          <div className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl animate-in slide-in-from-left duration-300">
-            {sidebarContent}
-          </div>
-        </div>
+          {sidebarContent}
+        </dialog>
       )}
     </>
   );

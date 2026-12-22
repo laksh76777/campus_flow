@@ -3,7 +3,7 @@ import { useAuth } from "../../context/authContextDef";
 
 export default function ProtectedRoute({ children, requiredRole }) {
   const { isAuthenticated, userRole, loading } = useAuth();
-  const location = useLocation();
+  const { pathname, search, hash } = useLocation();
 
   if (loading) {
     return (
@@ -21,13 +21,13 @@ export default function ProtectedRoute({ children, requiredRole }) {
     const roleParam = requiredRole ? `&role=${requiredRole}` : "";
     return (
       <Navigate
-        to={`/login?redirect=${encodeURIComponent(location.pathname)}${roleParam}`}
+        to={`/login?redirect=${encodeURIComponent(pathname + search + hash)}${roleParam}`}
         replace
       />
     );
   }
 
-  const currentRole = userRole || localStorage.getItem("userRole");
+  const currentRole = userRole;
 
   // Role mismatch protection
   if (requiredRole && currentRole !== requiredRole) {
@@ -39,7 +39,7 @@ export default function ProtectedRoute({ children, requiredRole }) {
     }
     return (
       <Navigate
-        to={`/login?redirect=${encodeURIComponent(location.pathname)}&role=${requiredRole}`}
+        to={`/login?redirect=${encodeURIComponent(pathname + search + hash)}&role=${requiredRole}`}
         replace
       />
     );

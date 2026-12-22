@@ -53,6 +53,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
 
+  const alertDriveId = searchParams.get("drive");
   const requestedTab = searchParams.get("tab") || initialTab;
   const tabParam = ADMIN_TABS.includes(requestedTab) ? requestedTab : "overview";
   const [activeTab, setActiveTab] = useState(tabParam);
@@ -93,10 +94,10 @@ export default function AdminDashboard({ initialTab = "overview" }) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [tabParam]);
 
-  const handleTabChange = (newTab) => {
+  const handleTabChange = (newTab, { driveId } = {}) => {
     if (!ADMIN_TABS.includes(newTab)) return;
     setActiveTab(newTab);
-    setSearchParams({ tab: newTab });
+    setSearchParams({ tab: newTab, ...(driveId ? { drive: driveId } : {}) });
     window.scrollTo({ top: 0, behavior: "instant" });
   };
 
@@ -289,7 +290,8 @@ export default function AdminDashboard({ initialTab = "overview" }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-canvas font-sans text-slate-800 antialiased">
+    <div className="flex min-h-screen bg-linear-to-b from-brand-50/65 via-canvas to-canvas font-sans text-slate-800 antialiased">
+      <a className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-lg focus:bg-slate-900 focus:px-4 focus:py-3 focus:text-white" href="#main-content">Skip to main content</a>
       {/* Sidebar Navigation */}
       <AdminSidebar
         isOpen={isSidebarOpen}
@@ -314,7 +316,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
         />
 
           {/* Page Body */}
-          <main className="flex-1 min-h-[calc(100vh-5rem)] p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          <main id="main-content" tabIndex={-1} className="flex-1 min-h-[calc(100vh-5rem)] p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
           {/* Global Cohort Scope & Sync Banner (Main Dashboard Overview Only) */}
           {activeTab === "overview" && (
             <div className="cf-card flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
@@ -419,6 +421,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
               onToggleDriveStatus={handleToggleDriveStatus}
               onDeleteDrive={handleDeletePlacementDrive}
               onViewApplicants={handleViewApplicants}
+              onAlertEligible={(driveId) => handleTabChange("announcements", { driveId })}
               isCreateModalOpen={isCreateDriveOpen}
               setIsCreateModalOpen={setIsCreateDriveOpen}
             />
@@ -481,7 +484,9 @@ export default function AdminDashboard({ initialTab = "overview" }) {
 
           {activeTab === "announcements" && (
             <ManageAnnouncements
-              drives={scopedDrives}
+              key={drives.some((drive) => drive._id === alertDriveId) ? alertDriveId : "broadcast"}
+              initialDrive={drives.find((drive) => drive._id === alertDriveId)}
+              drives={drives}
               students={students}
             />
           )}

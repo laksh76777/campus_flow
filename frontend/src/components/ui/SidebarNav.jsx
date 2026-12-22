@@ -6,7 +6,7 @@
 
 const TONES = {
   light: {
-    label: "text-slate-400",
+    label: "text-slate-600",
     base: "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900",
     active: "bg-brand-50 text-brand-700",
     icon: "text-slate-400 group-hover:text-slate-600",
@@ -14,7 +14,7 @@ const TONES = {
     indicator: "bg-brand-600",
   },
   dark: {
-    label: "text-slate-500",
+    label: "text-slate-400",
     base: "text-slate-400 hover:bg-white/[0.06] hover:text-white",
     active: "bg-white/[0.09] text-white",
     icon: "text-slate-500 group-hover:text-slate-300",
@@ -38,7 +38,7 @@ export function SidebarNavItem({ icon: Icon, label, isActive, onClick, badge, ta
       type="button"
       aria-current={isActive ? "page" : undefined}
       onClick={onClick}
-      className={`group relative flex min-h-10 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors duration-150 ${
+      className={`group relative flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
         isActive ? t.active : t.base
       }`}
     >
@@ -50,7 +50,7 @@ export function SidebarNavItem({ icon: Icon, label, isActive, onClick, badge, ta
       />
       <Icon
         aria-hidden="true"
-        className={`h-[18px] w-[18px] shrink-0 transition-colors duration-150 ${isActive ? t.iconActive : t.icon}`}
+        className={`h-[18px] w-[18px] shrink-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${isActive ? t.iconActive : t.icon}`}
       />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {tag && (

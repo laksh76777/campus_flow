@@ -195,6 +195,7 @@ export default function ManageDrives({
   onToggleDriveStatus,
   onDeleteDrive,
   onViewApplicants,
+  onAlertEligible,
   isCreateModalOpen,
   setIsCreateModalOpen,
 }) {
@@ -769,7 +770,7 @@ export default function ManageDrives({
                 </div>
 
                 {/* Bottom Actions */}
-                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                <div className="mt-5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <button
                     onClick={() => onViewApplicants && onViewApplicants(d._id)}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 transition active:scale-95"
@@ -778,7 +779,16 @@ export default function ManageDrives({
                     <span>View Applicants</span>
                   </button>
 
-                  <div className="flex items-center gap-1.5">
+                  {onAlertEligible && isActive && !d.isPlacementCompleted && Date.parse(d.applicationDeadline) > Date.now() && (
+                    <button
+                      type="button"
+                      onClick={() => onAlertEligible(d._id)}
+                      className="min-h-9 rounded-lg bg-indigo-50 px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      Alert eligible students
+                    </button>
+                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {onUpdateDrive && !d.isPlacementCompleted && (
                       <button
                         type="button"

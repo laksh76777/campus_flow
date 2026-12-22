@@ -28,17 +28,19 @@ import { getPublicDepartments } from "../../services/authService";
 import { getAllPlacementSessions } from "../../services/sessionService";
 import { getAllStudentProfiles } from "../../services/adminService";
 
-export default function ManageAnnouncements({ drives = [], students = [] }) {
+export default function ManageAnnouncements({ drives = [], students = [], initialDrive }) {
   const [activeSubTab, setActiveSubTab] = useState("compose"); // "compose" | "reminders"
 
   // Form State
-  const [title, setTitle] = useState("");
-  const [message, setMessage] = useState("");
+  const [title, setTitle] = useState(initialDrive ? `Placement opportunity: ${initialDrive.jobTitle}` : "");
+  const [message, setMessage] = useState(initialDrive
+    ? `You meet the eligibility criteria for ${initialDrive.jobTitle}. Open Placement Drives in CampusFlow to review the role and apply by ${new Date(initialDrive.applicationDeadline).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", timeZoneName: "short" })}.`
+    : "");
   const [priority, setPriority] = useState("announcement"); // "announcement" | "urgent"
-  const [targetAudience, setTargetAudience] = useState("all");
+  const [targetAudience, setTargetAudience] = useState(initialDrive ? "drive_eligible" : "all");
   const [targetProgramCode, setTargetProgramCode] = useState("");
   const [targetSessionId, setTargetSessionId] = useState("");
-  const [selectedDriveId, setSelectedDriveId] = useState("");
+  const [selectedDriveId, setSelectedDriveId] = useState(initialDrive?._id || "");
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [studentSearchTerm, setStudentSearchTerm] = useState("");
@@ -112,47 +114,28 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
     };
   }, []);
 
-  // Fetch Audience Preview whenever targeting changes
-  const fetchPreview = useCallback(async () => {
-    try {
-      setLoadingPreview(true);
-      const params = { targetAudience };
-      if (targetAudience === "program") params.targetProgramCode = targetProgramCode;
-      if (targetAudience === "session") params.targetSessionId = targetSessionId;
-      if (targetAudience === "drive_applicants") params.driveId = selectedDriveId;
-      if (targetAudience === "student") params.targetStudentId = selectedStudentId;
-
-      if (targetAudience === "program" && !targetProgramCode) {
-        setPreviewData(null);
-        return;
-      }
-      if (targetAudience === "session" && !targetSessionId) {
-        setPreviewData(null);
-        return;
-      }
-      if (targetAudience === "drive_applicants" && !selectedDriveId) {
-        setPreviewData(null);
-        return;
-      }
-      if (targetAudience === "student" && !selectedStudentId) {
-        setPreviewData(null);
-        return;
-      }
-
-      const res = await getAnnouncementPreview(params);
-      if (res?.data) {
-        setPreviewData(res.data);
-      }
-    } catch (err) {
-      console.error("Audience preview notice:", err.message);
-    } finally {
-      setLoadingPreview(false);
-    }
-  }, [targetAudience, targetProgramCode, targetSessionId, selectedDriveId, selectedStudentId]);
+  const targetsDrive = ["drive_applicants", "drive_eligible"].includes(targetAudience);
 
   useEffect(() => {
-    fetchPreview();
-  }, [fetchPreview]);
+    let active = true;
+    setPreviewData(null);
+    const params = { targetAudience };
+    if (targetAudience === "program") params.targetProgramCode = targetProgramCode;
+    if (targetAudience === "session") params.targetSessionId = targetSessionId;
+    if (targetsDrive) params.driveId = selectedDriveId;
+    if (targetAudience === "student") params.targetStudentId = selectedStudentId;
+
+    if (Object.values(params).some((value) => !value)) {
+      setLoadingPreview(false);
+      return;
+    }
+    setLoadingPreview(true);
+    getAnnouncementPreview(params)
+      .then((res) => { if (active) setPreviewData(res?.data ?? null); })
+      .catch(() => { if (active) toast.error("Could not preview this audience"); })
+      .finally(() => { if (active) setLoadingPreview(false); });
+    return () => { active = false; };
+  }, [targetAudience, targetsDrive, targetProgramCode, targetSessionId, selectedDriveId, selectedStudentId]);
 
   // Load Scheduled Reminders
   const loadReminders = useCallback(async () => {
@@ -211,6 +194,7 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
 
   // Submit Broadcast Announcement
   const handleBroadcast = async () => {
+    if (submitting || loadingPreview || !previewData?.totalEligibleRecipients) return;
     if (!title.trim()) {
       toast.error("Please enter an announcement title");
       return;
@@ -233,7 +217,7 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
         targetAudience,
         targetProgramCode: targetAudience === "program" ? targetProgramCode : undefined,
         targetSessionId: targetAudience === "session" ? targetSessionId : undefined,
-        driveId: targetAudience === "drive_applicants" ? selectedDriveId : undefined,
+        driveId: targetsDrive ? selectedDriveId : undefined,
         targetStudentId: targetAudience === "student" ? selectedStudentId : undefined,
         channels,
       };
@@ -419,12 +403,13 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
                 <label className="block text-xs font-bold text-slate-700">
                   Target Audience
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-2">
                   {[
                     { id: "all", label: "All Students", icon: Users },
                     { id: "program", label: "By Academic Program", icon: Layers },
                     { id: "session", label: "Placement Session", icon: Calendar },
                     { id: "drive_applicants", label: "Drive Applicants", icon: Briefcase },
+                    { id: "drive_eligible", label: "Eligible to Apply", icon: Briefcase },
                     { id: "student", label: "Particular Student", icon: UserCheck },
                   ].map((aud) => {
                     const Icon = aud.icon;
@@ -433,6 +418,7 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
                       <button
                         type="button"
                         key={aud.id}
+                        aria-pressed={isSelected}
                         onClick={() => setTargetAudience(aud.id)}
                         className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border text-center transition ${
                           isSelected
@@ -488,7 +474,7 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
                   </div>
                 )}
 
-                {targetAudience === "drive_applicants" && (
+                {targetsDrive && (
                   <div className="rounded-xl border border-slate-200 p-3 bg-slate-50/60">
                     <label className="block text-xs font-bold text-slate-700 mb-1">
                       Select Placement Drive
@@ -499,7 +485,8 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none bg-white"
                     >
                       <option value="">-- Choose recruitment drive --</option>
-                      {drives.map((d) => (
+                      {drives.filter((drive) => targetAudience !== "drive_eligible" ||
+                        (drive.isActive && !drive.isPlacementCompleted && Date.parse(drive.applicationDeadline) > Date.now())).map((d) => (
                         <option key={d._id} value={d._id}>
                           {d.company?.companyName || "Drive"} — {d.jobTitle}
                         </option>
@@ -722,7 +709,8 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
                   disabled={!title.trim() || !message.trim() || submitting}
                   onClick={() => {
                     loadSmtpStatus();
-                    setIsReviewOpen(true);
+                    if (!loadingPreview && previewData?.totalEligibleRecipients) setIsReviewOpen(true);
+                    else toast.error("Choose an audience with matching students before reviewing.");
                   }}
                   className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -862,7 +850,7 @@ export default function ManageAnnouncements({ drives = [], students = [] }) {
             <Info className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5" />
             <div className="text-xs text-slate-600 leading-relaxed">
               <strong className="text-slate-900 font-bold block mb-0.5">How Automated Deadline Reminders Notify Candidates:</strong>
-              CampusFlow's persistent background worker runs continuously every 60 seconds without requiring manual triggers. When an upcoming drive application deadline approaches (24 hours, 12 hours, or 2 hours prior to closing), urgent reminder notifications and official emails are automatically dispatched to all eligible students who have not yet submitted their applications.
+              CampusFlow checks for due reminders every minute while the backend is running. It uses each drive’s configured times and channels to remind eligible students who still need to apply. Email delivery requires a configured mail provider.
             </div>
           </div>
 

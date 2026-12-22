@@ -7,8 +7,9 @@ import {
 import { ReminderJob } from "../src/models/reminderJob.model.js";
 import { PlacementDrive } from "../src/models/placementDrive.model.js";
 import { Notification } from "../src/models/notification.model.js";
+import { Application } from "../src/models/application.model.js";
 import {
-    syncDriveReminders, processDueReminders, STALE_PROCESSING_MS,
+    syncDriveReminders, processDueReminders, buildIdempotencyKey, STALE_PROCESSING_MS,
 } from "../src/services/reminderScheduler.service.js";
 
 const HOUR = 3600 * 1000;
@@ -58,6 +59,55 @@ test("creating a drive through the API schedules one job per reminder offset", a
     const jobs = await ReminderJob.find({ drive: res.body.data._id, status: "PENDING" }).sort({ offsetHours: 1 });
     assert.deepEqual(jobs.map((j) => j.offsetHours), [6, 24]);
     assert.equal(jobs[1].scheduledTime.getTime(), deadline.getTime() - 24 * HOUR);
+});
+
+test("an eligible drive alert previews and reaches only eligible students who have yet to apply", async () => {
+    const { admin, session, company, students: [recipient, applicant] } = await setup({ students: 2 });
+    await createStudent({ session, cgpa: 5 });
+    const drive = await createDrive({ admin: admin.user, company, session });
+    await Application.create({ student: applicant.profile._id, placementDrive: drive._id });
+
+    const audience = { targetAudience: "drive_eligible", driveId: String(drive._id) };
+    const previewPath = `/notifications/announcement-preview?${new URLSearchParams(audience)}`;
+    const preview = await api("GET", previewPath, { token: admin.token });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.body.data.totalEligibleRecipients, 1);
+
+    const broadcast = await api("POST", "/notifications/broadcast", {
+        token: admin.token,
+        json: { ...audience, title: "New role", message: "Apply on CampusFlow", channels: ["in_app", "email"] },
+    });
+    assert.equal(broadcast.status, 200, JSON.stringify(broadcast.body));
+    const notifications = await Notification.find({ title: "New role" });
+    assert.deepEqual(notifications.map((item) => String(item.user)), [String(recipient.user._id)]);
+    assert.equal(sentMail.length, 1);
+    assert.equal(sentMail[0].to, recipient.user.email);
+    assert.match(sentMail[0].text, /\/placement-drives/);
+
+    await PlacementDrive.updateOne({ _id: drive._id }, { isActive: false });
+    assert.equal((await api("GET", previewPath, { token: admin.token })).status, 400);
+});
+
+test("syncing a drive preserves a due reminder and skips students who applied", async () => {
+    const { admin, session, company, students: [recipient, applicant] } = await setup({ students: 2 });
+    await createStudent({ session, cgpa: 5 });
+    const drive = await createDrive({ admin: admin.user, company, session, deadlineInHours: 3 });
+    await Application.create({ student: applicant.profile._id, placementDrive: drive._id });
+    const deadline = drive.applicationDeadline;
+    const job = await ReminderJob.create({
+        drive: drive._id,
+        driveDeadline: deadline,
+        offsetHours: 6,
+        scheduledTime: new Date(deadline.getTime() - 6 * HOUR),
+        idempotencyKey: buildIdempotencyKey(drive._id, 6, deadline),
+        channels: ["in_app", "email"],
+    });
+    await syncDriveReminders(drive._id);
+    assert.equal((await ReminderJob.findById(job._id)).status, "PENDING");
+    await processDueReminders();
+    const delivered = await Notification.find({});
+    assert.deepEqual(delivered.map((item) => String(item.user)), [String(recipient.user._id)]);
+    assert.deepEqual(sentMail.map((item) => item.to), [recipient.user.email]);
 });
 
 test("editing the deadline cancels the old schedule and creates the new one", async () => {

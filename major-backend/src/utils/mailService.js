@@ -724,6 +724,7 @@ export const sendBroadcastAnnouncementEmail = async ({
     studentName,
     title,
     message,
+    placementOpportunity = false,
     priority = "announcement",
 }) => {
     try {
@@ -732,6 +733,8 @@ export const sendBroadcastAnnouncementEmail = async ({
         }
 
         const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+        const portalUrl = `${frontendUrl.replace(/\/$/, "")}/${placementOpportunity ? "placement-drives" : "notifications"}`;
+        const portalLabel = placementOpportunity ? "View Placement Drives" : "Open Notification Center";
         const subject = priority === "urgent" ? `[URGENT Placement Alert] ${title}` : `[Placement Office Notice] ${title}`;
 
         const formattedDate = new Date().toLocaleDateString("en-US", {
@@ -796,7 +799,7 @@ export const sendBroadcastAnnouncementEmail = async ({
                 ${message.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br/>")}
               </div>
               <div class="cta-wrapper">
-                <a href="${frontendUrl}/notifications" class="btn">Open Notification Center</a>
+                <a href="${portalUrl}" class="btn">${portalLabel}</a>
               </div>
             </div>
             <div class="footer">
@@ -818,7 +821,7 @@ export const sendBroadcastAnnouncementEmail = async ({
             to: studentEmail.trim(),
             subject,
             html: htmlContent,
-            text: `Dear ${studentName || "Candidate"},\n\n[${title}]\n\nDate: ${formattedDate}\n\n${message}\n\nView details on your student portal: ${frontendUrl}/notifications`
+            text: `Dear ${studentName || "Candidate"},\n\n[${title}]\n\nDate: ${formattedDate}\n\n${message}\n\nView details on your student portal: ${portalUrl}`
         });
     } catch (err) {
         const sanitized = sanitizeSmtpError(err);
