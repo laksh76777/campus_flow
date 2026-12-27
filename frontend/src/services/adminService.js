@@ -1,8 +1,9 @@
 import api from "./api";
 
 // 1. Dashboard Statistics
-export const getAdminDashboardStats = async () => {
-  const response = await api.get("/dashboard/stats");
+export const getAdminDashboardStats = async (sessionId) => {
+  const params = sessionId && sessionId !== "all" ? { sessionId } : {};
+  const response = await api.get("/dashboard/stats", { params });
   return response.data;
 };
 

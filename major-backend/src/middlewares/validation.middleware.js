@@ -3,7 +3,7 @@ import { ApiError } from "../utils/ApiError.js";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const validateRegister = (req, res, next) => {
-    const { fullName, email, password, confirmPassword, usn, enrollmentNumber, role } = req.body;
+    const { fullName, email, password, confirmPassword, usn, enrollmentNumber, role } = req.body || {};
 
     if (!fullName || typeof fullName !== "string" || fullName.trim().length < 2) {
         throw new ApiError(400, "Full name is required (at least 2 characters)");
@@ -38,7 +38,7 @@ export const validateRegister = (req, res, next) => {
 };
 
 export const validateLogin = (req, res, next) => {
-    const { email, rollNumber, password } = req.body;
+    const { email, rollNumber, password } = req.body || {};
 
     if (!password || typeof password !== "string" || password.trim() === "") {
         throw new ApiError(400, "Password is required");
@@ -52,7 +52,7 @@ export const validateLogin = (req, res, next) => {
 };
 
 export const validateApplicationStatus = (req, res, next) => {
-    const { status, interviewDate, offeredPackage } = req.body;
+    const { status, interviewDate, offeredPackage } = req.body || {};
 
     const validStatuses = [
         "applied",
@@ -92,7 +92,7 @@ export const validateApplicationStatus = (req, res, next) => {
 };
 
 export const validateDrive = (req, res, next) => {
-    const { companyName, jobTitle, jobRole, batch, deadline, minCgpa } = req.body;
+    const { companyName, jobTitle, jobRole, batch, deadline, minCgpa } = req.body || {};
 
     if (!companyName || companyName.trim() === "") {
         throw new ApiError(400, "Company name is required");

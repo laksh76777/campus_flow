@@ -37,7 +37,7 @@ export const maskEmail = (email) => {
 /**
  * Step 1: Request Password Reset OTP
  * Public endpoint to request a 6-digit numeric OTP.
- * Protects against account enumeration by returning the same generic response.
+ * Verifies the email belongs to an active registered account for the requested role before sending mail.
  */
 export const requestPasswordReset = asyncHandler(async (req, res) => {
     const { email } = req.body;
@@ -47,25 +47,46 @@ export const requestPasswordReset = asyncHandler(async (req, res) => {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-    const publicGenericResponse = {
+    const publicResponse = {
         email: maskEmail(normalizedEmail),
         cooldownSeconds: 60,
         expiryMinutes: 5
     };
 
+    const routePath = `${req.baseUrl || ""}${req.originalUrl || ""}`.toLowerCase();
+    const expectedRole = /(?:^|\/)admin(?:\/|$)/.test(routePath)
+        ? "admin"
+        : /(?:^|\/)users(?:\/|$)/.test(routePath)
+            ? "student"
+            : null;
+
     const user = await User.findOne({ email: normalizedEmail });
 
-    // Account enumeration protection: Return generic success if account does not exist or is inactive
-    if (!user || user.isActive === false) {
-        if (process.env.NODE_ENV !== "production") {
-            console.warn(`[AUTH DEV] Password reset requested for unregistered or inactive email: ${normalizedEmail}`);
+    // Verify account exists and matches the requested login role before sending any email
+    if (!user) {
+        if (expectedRole === "admin") {
+            throw new ApiError(404, "No registered admin account was found with this email address.");
         }
-        return res.status(200).json(
-            new ApiResponse(
-                200,
-                publicGenericResponse,
-                "If an account matches this email, a verification code will be sent."
-            )
+        throw new ApiError(
+            404,
+            "You are not a registered student. Please check your email address or register for an account."
+        );
+    }
+
+    if (expectedRole && user.role !== expectedRole) {
+        if (expectedRole === "admin") {
+            throw new ApiError(404, "No registered admin account was found with this email address.");
+        }
+        throw new ApiError(
+            404,
+            "You are not a registered student. Please check your email or use Admin / TPO password recovery."
+        );
+    }
+
+    if (user.isActive === false) {
+        throw new ApiError(
+            403,
+            "Your account has been deactivated. Please contact the placement administrator."
         );
     }
 
@@ -164,8 +185,8 @@ export const requestPasswordReset = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
-            publicGenericResponse,
-            "If an account matches this email, a verification code will be sent."
+            publicResponse,
+            "Verification code sent to your registered email address."
         )
     );
 });

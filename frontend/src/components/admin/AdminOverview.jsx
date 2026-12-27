@@ -73,7 +73,7 @@ export default function AdminOverview({
       applications.filter((a) => a.status === "shortlisted").length,
     selected:
       stats?.applications?.selected ??
-      applications.filter((a) => a.status === "selected").length,
+      applications.filter((a) => ["selected", "offer_received", "offer_accepted"].includes(a.status)).length,
     rejected:
       stats?.applications?.rejected ??
       applications.filter((a) => a.status === "rejected").length,

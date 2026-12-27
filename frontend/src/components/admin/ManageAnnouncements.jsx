@@ -23,7 +23,6 @@ import {
   broadcastAnnouncement,
   getScheduledReminders,
   getSmtpStatus,
-  sendSmtpTestEmail,
 } from "../../services/notificationService";
 import { getPublicDepartments } from "../../services/authService";
 import { getAllPlacementSessions } from "../../services/sessionService";
@@ -66,8 +65,6 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
   // SMTP Status State
   const [smtpData, setSmtpData] = useState(null);
   const [loadingSmtp, setLoadingSmtp] = useState(false);
-  const [testEmail, setTestEmail] = useState("");
-  const [sendingTestEmail, setSendingTestEmail] = useState(false);
 
   // Sync passed students prop or fetch if empty
   useEffect(() => {
@@ -180,20 +177,6 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
   useEffect(() => {
     loadSmtpStatus();
   }, [loadSmtpStatus]);
-
-  const handleTestEmail = async (event) => {
-    event.preventDefault();
-    if (sendingTestEmail) return;
-    setSendingTestEmail(true);
-    try {
-      await sendSmtpTestEmail(testEmail.trim());
-      toast.success("Mail provider accepted the test email. Check the recipient inbox.");
-    } catch (error) {
-      toast.error(error.response?.data?.message || "The test email could not be sent.");
-    } finally {
-      setSendingTestEmail(false);
-    }
-  };
 
   // Toggle delivery channels
   const toggleChannel = (ch) => {
@@ -813,24 +796,6 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
                 </div>
               )}
             </div>
-
-            <form onSubmit={handleTestEmail} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
-              <label htmlFor="placement-test-email" className="block text-sm font-bold text-slate-900">
-                Test email delivery
-              </label>
-              <input
-                id="placement-test-email"
-                type="email"
-                required
-                value={testEmail}
-                onChange={(event) => setTestEmail(event.target.value)}
-                placeholder="name@college.edu"
-                className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"
-              />
-              <button type="submit" disabled={sendingTestEmail} className="cf-btn cf-btn-ghost">
-                {sendingTestEmail ? "Sending test…" : "Send test email"}
-              </button>
-            </form>
 
             {/* Information Callout */}
             <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-indigo-50/30 p-5 space-y-2">

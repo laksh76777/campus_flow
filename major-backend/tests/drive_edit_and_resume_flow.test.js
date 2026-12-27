@@ -297,3 +297,19 @@ test("applications before the opening date are refused", async () => {
     assert.equal(res.status, 403);
     assert.match(res.body.message, /open on/i);
 });
+
+test("body-less application requests do not crash with HTTP 500", async () => {
+    const { admin, student, drive } = await world({ profileResume: "https://res.cloudinary.test/campusflow/resumes/profile.pdf" });
+    const applyRes = await api("POST", `/application/${drive._id}/apply`, { token: student.token });
+    assert.equal(applyRes.status, 201, JSON.stringify(applyRes.body));
+
+    const appId = applyRes.body.data._id;
+    const statusRes = await api("PATCH", `/application/${appId}/status`, { token: admin.token });
+    assert.equal(statusRes.status, 400);
+
+    const overrideRes = await api("POST", `/application/${appId}/admin-override`, { token: admin.token });
+    assert.equal(overrideRes.status, 400);
+
+    const respondRes = await api("PATCH", `/application/${appId}/respond-offer`, { token: student.token });
+    assert.equal(respondRes.status, 400);
+});

@@ -249,22 +249,56 @@ test("Password Recovery & Reset End-to-End Test Suite", async (t) => {
 
         assert.equal(res.statusCode, 200);
         assert.equal(res.jsonBody.success, true);
-        assert.ok(res.jsonBody.message.includes("If an account matches this email"));
+        assert.ok(res.jsonBody.message.includes("Verification code sent"));
         assert.equal(dispatchedEmails.length, 1);
         assert.equal(dispatchedEmails[0].to, "aarav.sharma@campusflow.edu");
         assert.match(dispatchedEmails[0].subject, /\d{6} is your Password Reset Verification Code/);
     });
 
-    await t.test("3 & 4. Unknown email receives generic response with NO OTP delivery and NO recovery challenge", async () => {
+    await t.test("3 & 4. Unknown email returns 404 with unregistered message, NO OTP delivery and NO recovery challenge", async () => {
         dispatchedEmails.length = 0;
         const initialCount = testChallenges.size;
-        const res = await callHandler(requestPasswordReset, { email: "nonexistent.user@randomdomain.com" });
-
-        assert.equal(res.statusCode, 200);
-        assert.equal(res.jsonBody.success, true);
-        assert.ok(res.jsonBody.message.includes("If an account matches this email"));
+        await assert.rejects(
+            async () => {
+                await callHandler(requestPasswordReset, { email: "nonexistent.user@randomdomain.com" });
+            },
+            (err) => {
+                assert.equal(err.statusCode, 404);
+                assert.match(err.message, /not a registered student/i);
+                return true;
+            }
+        );
         assert.equal(dispatchedEmails.length, 0, "No email sent for unknown address");
         assert.equal(testChallenges.size, initialCount, "No challenge created in DB");
+    });
+
+    await t.test("4b. Admin route rejects unregistered email and student email with 404 and NO email sent", async () => {
+        dispatchedEmails.length = 0;
+        const initialCount = testChallenges.size;
+        const callWithUrl = (body, baseUrl) => new Promise((resolve, reject) => {
+            const req = {
+                body,
+                baseUrl,
+                originalUrl: `${baseUrl}/forgot-password`,
+                headers: {},
+                ip: "127.0.0.1",
+                socket: { remoteAddress: "127.0.0.1" },
+                app: { get: () => 1 }
+            };
+            const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(p) { resolve({ statusCode: this.statusCode, jsonBody: p }); return this; } };
+            requestPasswordReset(req, res, (err) => (err ? reject(err) : resolve({ statusCode: res.statusCode })));
+        });
+
+        await assert.rejects(
+            () => callWithUrl({ email: "aarav.sharma@campusflow.edu" }, "/api/v1/admin"),
+            (err) => {
+                assert.equal(err.statusCode, 404);
+                assert.match(err.message, /no registered admin account/i);
+                return true;
+            }
+        );
+        assert.equal(dispatchedEmails.length, 0);
+        assert.equal(testChallenges.size, initialCount);
     });
 
     await t.test("5. Email normalization handles leading/trailing whitespace and mixed case", async () => {

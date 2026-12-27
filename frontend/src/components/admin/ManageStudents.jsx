@@ -118,11 +118,18 @@ export default function ManageStudents({
 
       const sSessId = s.placementSession?._id || s.placementSession;
       const sSessYear = s.placementSession?.sessionYear || s.graduationYear;
+      const selectedSession =
+        internalSessionFilter === "all"
+          ? null
+          : sessions.find((sess) => String(sess._id) === String(internalSessionFilter));
       const matchesSession =
         internalSessionFilter === "all"
           ? true
-          : String(sSessId || "") === String(internalSessionFilter) ||
-            String(sSessYear) === String(internalSessionFilter);
+          : sSessId
+          ? String(sSessId) === String(internalSessionFilter)
+          : selectedSession
+          ? Number(sSessYear) === Number(selectedSession.sessionYear)
+          : false;
 
       const matchesBranch =
         branchFilter === "all"
@@ -151,7 +158,7 @@ export default function ManageStudents({
 
       return matchesSearch && matchesSession && matchesBranch && matchesBacklog && matchesPlaced && matchesMod;
     });
-  }, [students, programs, searchQuery, internalSessionFilter, branchFilter, backlogFilter, placedFilter, onlyModificationRequests]);
+  }, [students, programs, sessions, searchQuery, internalSessionFilter, branchFilter, backlogFilter, placedFilter, onlyModificationRequests]);
 
   useEffect(() => {
     if (pageSize === "all") return;

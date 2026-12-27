@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { RefreshCw, Calendar, Trash2, Archive } from "lucide-react";
@@ -61,7 +61,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
   const [refreshing, setRefreshing] = useState(false);
 
   // Core Data States
-  const [stats, setStats] = useState(null);
+  const [statsState, setStatsState] = useState({ sessionId: null, data: null });
   const [students, setStudents] = useState([]);
   const [studentsLoadState, setStudentsLoadState] = useState("loading");
   const [companies, setCompanies] = useState([]);
@@ -70,6 +70,12 @@ export default function AdminDashboard({ initialTab = "overview" }) {
   const [sessions, setSessions] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState("all");
   const [selectedDriveIdForApps, setSelectedDriveIdForApps] = useState("all");
+  const selectedSessionIdRef = useRef(selectedSessionId);
+  const skipInitialStatsRefetch = useRef(true);
+
+  useEffect(() => {
+    selectedSessionIdRef.current = selectedSessionId;
+  }, [selectedSessionId]);
 
   // Modal triggers
   const [isCreateDriveOpen, setIsCreateDriveOpen] = useState(false);
@@ -118,9 +124,15 @@ export default function AdminDashboard({ initialTab = "overview" }) {
     };
 
     try {
+      const requestedSessionId = selectedSessionIdRef.current;
       await Promise.all([
         loadSection("placement sessions", () => getAllPlacementSessions({ includeArchived: "true" }), (res) => Array.isArray(res?.data), (res) => setSessions(res.data)),
-        loadSection("dashboard statistics", getAdminDashboardStats, (res) => res?.data && typeof res.data === "object", (res) => setStats(res.data)),
+        loadSection(
+          "dashboard statistics",
+          () => getAdminDashboardStats(requestedSessionId),
+          (res) => res?.data && typeof res.data === "object",
+          (res) => setStatsState({ sessionId: requestedSessionId, data: res.data })
+        ),
         loadSection("student records", getCompleteStudentDirectory, Array.isArray, (data) => {
           setStudents(data);
           setStudentsLoadState("loaded");
@@ -131,6 +143,8 @@ export default function AdminDashboard({ initialTab = "overview" }) {
       ]);
       if (failedSections.length > 0) {
         toast.error(`Unable to load ${failedSections.join(", ")}. Check the API connection and admin session.`);
+      } else if (isRefresh) {
+        toast.success("Live data synced");
       }
     } finally {
       setRefreshing(false);
@@ -141,10 +155,37 @@ export default function AdminDashboard({ initialTab = "overview" }) {
     loadDashboardData();
   }, [loadDashboardData]);
 
+  // Refetch server-side stats whenever the selected cohort scope changes
+  useEffect(() => {
+    if (skipInitialStatsRefetch.current) {
+      skipInitialStatsRefetch.current = false;
+      return;
+    }
+    let active = true;
+    const requestedSessionId = selectedSessionId;
+    getAdminDashboardStats(requestedSessionId)
+      .then((res) => {
+        if (active && res?.data && typeof res.data === "object") {
+          setStatsState({ sessionId: requestedSessionId, data: res.data });
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          console.warn("Failed to fetch scoped dashboard statistics:", error.message);
+          toast.error("Unable to load statistics for the selected cohort.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedSessionId]);
+
+  const scopedStats = statsState.sessionId === selectedSessionId ? statsState.data : null;
+
   // Selected session object for cohort scoping
   const activeSessionObj = useMemo(() => {
     if (selectedSessionId === "all") return null;
-    return sessions.find((s) => s._id === selectedSessionId) || null;
+    return sessions.find((s) => String(s._id) === String(selectedSessionId)) || null;
   }, [selectedSessionId, sessions]);
 
   // Scoped datasets to prevent cross-session data mixing
@@ -152,7 +193,8 @@ export default function AdminDashboard({ initialTab = "overview" }) {
     if (!activeSessionObj) return students;
     return students.filter((s) => {
       const sSessId = s.placementSession?._id || s.placementSession;
-      return sSessId === activeSessionObj._id || s.graduationYear === activeSessionObj.sessionYear;
+      if (sSessId) return String(sSessId) === String(activeSessionObj._id);
+      return Number(s.graduationYear) === Number(activeSessionObj.sessionYear);
     });
   }, [students, activeSessionObj]);
 
@@ -160,7 +202,8 @@ export default function AdminDashboard({ initialTab = "overview" }) {
     if (!activeSessionObj) return drives;
     return drives.filter((d) => {
       const dSessId = d.placementSession?._id || d.placementSession;
-      return String(dSessId) === String(activeSessionObj._id) || Number(d.graduationYear) === Number(activeSessionObj.sessionYear);
+      if (dSessId) return String(dSessId) === String(activeSessionObj._id);
+      return Number(d.graduationYear) === Number(activeSessionObj.sessionYear);
     });
   }, [drives, activeSessionObj]);
 
@@ -375,7 +418,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
           <div key={activeTab} className="space-y-6">
           {activeTab === "overview" && (
             <AdminOverview
-              stats={stats}
+              stats={scopedStats}
               students={scopedStudents}
               drives={scopedDrives}
               companies={companies}
@@ -394,7 +437,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
 
           {activeTab === "analytics" && (
             <PlacementAnalytics
-              stats={stats}
+              stats={scopedStats}
               applications={scopedApplications}
               students={scopedStudents}
               drives={scopedDrives}

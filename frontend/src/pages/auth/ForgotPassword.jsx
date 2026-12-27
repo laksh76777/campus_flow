@@ -295,7 +295,7 @@ export default function ForgotPassword() {
           {step === "EMAIL" && (
             <form onSubmit={handleRequestOtp} className="space-y-4">
               <p className="text-xs text-slate-600 leading-relaxed">
-                Enter your registered institutional or official email address. If an account matches, a single-use 6-digit verification code will be dispatched to your inbox.
+                Enter your registered institutional or official email address. We will verify your account first and send a single-use 6-digit verification code to your inbox.
               </p>
 
               <div>

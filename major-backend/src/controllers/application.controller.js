@@ -312,7 +312,7 @@ const applyForPlacement = asyncHandler(async (req, res) => {
         }
 
         // 2. Which resume goes with this application
-        const resumeMode = String(req.body.resumeMode || "").toLowerCase();
+        const resumeMode = String(req.body?.resumeMode || "").toLowerCase();
         const profileResume = studentProfile.resume?.url ? studentProfile.resume : (studentProfile.resumeUrl ? { url: studentProfile.resumeUrl } : null);
         const wantsUpload = Boolean(req.file) || resumeMode === "custom" || resumeMode === "upload";
         if (wantsUpload && !req.file) {
@@ -334,7 +334,7 @@ const applyForPlacement = asyncHandler(async (req, res) => {
         }
 
         // Validate and process drive-specific custom questions
-        let submittedCustomAnswers = req.body.customAnswers;
+        let submittedCustomAnswers = req.body?.customAnswers;
         if (typeof submittedCustomAnswers === "string") {
             try {
                 submittedCustomAnswers = JSON.parse(submittedCustomAnswers);
@@ -604,7 +604,7 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
         offerLetterUrl,
         decisionDeadline,
         isOverride
-    } = req.body;
+    } = req.body || {};
 
     if (!status) {
         throw new ApiError(400, "Application status is required");
@@ -809,7 +809,7 @@ const updateApplicationStatus = asyncHandler(async (req, res) => {
 // @access  Student
 const respondToOffer = asyncHandler(async (req, res) => {
     const { applicationId } = req.params;
-    const { decision, remarks } = req.body; // decision: "accept" or "decline"
+    const { decision, remarks } = req.body || {}; // decision: "accept" or "decline"
 
     if (!["accept", "decline"].includes(decision)) {
         throw new ApiError(400, "Decision must be either 'accept' or 'decline'");
@@ -891,7 +891,7 @@ const respondToOffer = asyncHandler(async (req, res) => {
 // @access  Admin
 const adminOverrideApplication = asyncHandler(async (req, res) => {
     const { applicationId } = req.params;
-    const { targetStatus, overrideReason } = req.body;
+    const { targetStatus, overrideReason } = req.body || {};
 
     if (!overrideReason || overrideReason.trim().length < 10) {
         throw new ApiError(400, "A detailed override reason (at least 10 characters) is mandatory for TPO audit compliance.");

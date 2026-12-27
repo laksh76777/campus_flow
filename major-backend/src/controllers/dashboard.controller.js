@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -18,7 +19,12 @@ const PLACED_STATUSES = ["selected", "offer_received", "offer_accepted"];
 
 const getDashboardStats = asyncHandler(async (req, res) => {
     const { sessionId, placementSession } = req.query;
-    const targetSessionId = sessionId || placementSession;
+    const rawSessionId = sessionId || placementSession;
+    const targetSessionId = rawSessionId && rawSessionId !== "all" ? String(rawSessionId).trim() : null;
+
+    if (targetSessionId && !mongoose.Types.ObjectId.isValid(targetSessionId)) {
+        throw new ApiError(400, "Invalid placement session ID");
+    }
 
     const studentFilter = targetSessionId ? { placementSession: targetSessionId } : {};
     const driveFilter = targetSessionId ? { placementSession: targetSessionId } : {};

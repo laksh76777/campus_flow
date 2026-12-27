@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  CheckCircle2,
 } from "lucide-react";
 
 import { loginStudent, loginAdmin } from "../../services/authService";
@@ -53,18 +52,6 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const showDemoAccounts = import.meta.env.DEV;
-
-  const fillDemoAccount = (demoRole) => {
-    const account = demoRole === "admin"
-      ? { email: "admin@campusflow.edu", password: "Admin@12345", redirect: "/admin-dashboard" }
-      : { email: "student@campusflow.edu", password: "Student@12345", redirect: "/student-dashboard" };
-    setSearchParams({ role: demoRole, redirect: account.redirect });
-    setEmail(account.email);
-    setPassword(account.password);
-    setError("");
-    toast.success(`Filled local ${demoRole === "admin" ? "TPO" : "student"} demo account`);
-  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -293,33 +280,6 @@ export default function Login() {
               )}
             </button>
           </form>
-
-          {showDemoAccounts && (
-            <section className="mt-4 border-t border-slate-100 pt-3" aria-label="Local demo accounts">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quick demo login</p>
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-800">Local development only</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => fillDemoAccount("student")}
-                  className="group rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-left transition hover:border-orange-300 hover:bg-orange-50/60"
-                >
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-orange-700"><CheckCircle2 className="h-3.5 w-3.5"/> Student demo</span>
-                  <span className="mt-1 block truncate font-mono text-[10px] text-slate-600">student@campusflow.edu</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillDemoAccount("admin")}
-                  className="group rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-left transition hover:border-amber-300 hover:bg-amber-50/60"
-                >
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-amber-800"><CheckCircle2 className="h-3.5 w-3.5"/> Admin / TPO</span>
-                  <span className="mt-1 block truncate font-mono text-[10px] text-slate-600">admin@campusflow.edu</span>
-                </button>
-              </div>
-            </section>
-          )}
 
           {/* Register Link */}
           <div className="mt-3 text-center text-sm text-slate-500">
