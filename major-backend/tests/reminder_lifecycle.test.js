@@ -68,6 +68,9 @@ test("an eligible drive alert previews and reaches only eligible students who ha
     await Application.create({ student: applicant.profile._id, placementDrive: drive._id });
 
     const audience = { targetAudience: "drive_eligible", driveId: String(drive._id) };
+    const mailStatus = await api("GET", "/notifications/smtp-status", { token: admin.token });
+    assert.equal(mailStatus.status, 200);
+    assert.equal(mailStatus.body.data.verification.verified, true);
     const previewPath = `/notifications/announcement-preview?${new URLSearchParams(audience)}`;
     const preview = await api("GET", previewPath, { token: admin.token });
     assert.equal(preview.status, 200);
@@ -77,7 +80,7 @@ test("an eligible drive alert previews and reaches only eligible students who ha
         token: admin.token,
         json: { ...audience, title: "New role", message: "Apply on CampusFlow", channels: ["in_app", "email"] },
     });
-    assert.equal(broadcast.status, 200, JSON.stringify(broadcast.body));
+    assert.equal(broadcast.status, 201, JSON.stringify(broadcast.body));
     const notifications = await Notification.find({ title: "New role" });
     assert.deepEqual(notifications.map((item) => String(item.user)), [String(recipient.user._id)]);
     assert.equal(sentMail.length, 1);
@@ -97,9 +100,9 @@ test("syncing a drive preserves a due reminder and skips students who applied", 
     const job = await ReminderJob.create({
         drive: drive._id,
         driveDeadline: deadline,
-        offsetHours: 6,
-        scheduledTime: new Date(deadline.getTime() - 6 * HOUR),
-        idempotencyKey: buildIdempotencyKey(drive._id, 6, deadline),
+        offsetHours: 24,
+        scheduledTime: new Date(deadline.getTime() - 24 * HOUR),
+        idempotencyKey: buildIdempotencyKey(drive._id, 24, deadline),
         channels: ["in_app", "email"],
     });
     await syncDriveReminders(drive._id);

@@ -246,11 +246,12 @@ REFRESH_TOKEN_EXPIRY=7d
 ADMIN_SECRET_KEY=your_tpo_admin_secret_passkey
 
 # SMTP Email Configuration (Optional - for real email delivery)
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
 EMAIL_USER=your_institutional_email@domain.edu
 EMAIL_PASS=your_smtp_app_password
 EMAIL_FROM="Training & Placement Cell" <your_institutional_email@domain.edu>
+FRONTEND_URL=https://your-placement-portal.example
 
 # Cloud Storage (Optional - for cloud resume uploads)
 CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name

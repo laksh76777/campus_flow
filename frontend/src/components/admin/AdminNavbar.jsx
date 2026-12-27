@@ -28,6 +28,7 @@ function formatRelativeTime(dateString) {
 
 export default function AdminNavbar({
   onMenuClick,
+  isMenuOpen,
   activeTab,
   adminUser,
   onLogout,
@@ -245,6 +246,8 @@ export default function AdminNavbar({
             onClick={onMenuClick}
             className="cf-icon-btn lg:hidden"
             aria-label="Open navigation drawer"
+            aria-expanded={isMenuOpen}
+            aria-controls={isMenuOpen ? "admin-navigation-drawer" : undefined}
           >
             <Menu className="h-[18px] w-[18px]" />
           </button>

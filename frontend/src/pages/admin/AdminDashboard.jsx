@@ -307,6 +307,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
         {/* Top Navbar */}
         <AdminNavbar
           onMenuClick={() => setIsSidebarOpen(true)}
+          isMenuOpen={isSidebarOpen}
           activeTab={activeTab}
           adminUser={user}
           onLogout={handleLogout}
@@ -485,6 +486,7 @@ export default function AdminDashboard({ initialTab = "overview" }) {
           {activeTab === "announcements" && (
             <ManageAnnouncements
               key={drives.some((drive) => drive._id === alertDriveId) ? alertDriveId : "broadcast"}
+              initialDriveId={alertDriveId}
               initialDrive={drives.find((drive) => drive._id === alertDriveId)}
               drives={drives}
               students={students}

@@ -1,5 +1,5 @@
 import nodemailer from "nodemailer";
-import { reloadEnv } from "../../env.js";
+import "../../env.js";
 import { APP_TIMEZONE } from "./dateFormat.js";
 
 let transporter = null;
@@ -167,20 +167,6 @@ export const getTransporter = (forceRefresh = false, overridePort = null) => {
     }
 
     return transporter;
-};
-
-/**
- * Force reconfiguration of transporter (useful on configuration refresh or test cleanup).
- */
-export const reconfigureTransporter = () => {
-    try {
-        reloadEnv();
-    } catch {
-        // Fallback for isolated test runners
-    }
-    transporter = null;
-    cachedConfigKey = "";
-    return getTransporter(true);
 };
 
 /**

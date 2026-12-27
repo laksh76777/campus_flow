@@ -18,8 +18,7 @@ import {
     getSmtpConfigStatus,
     verifySmtpConnection,
     sendTestEmail,
-    validateEmailAddress,
-    reconfigureTransporter
+    validateEmailAddress
 } from "../utils/mailService.js";
 import { processDueReminders } from "../services/reminderScheduler.service.js";
 import { EligibilityService } from "../services/eligibility.service.js";
@@ -569,7 +568,6 @@ export const triggerReminderWorker = asyncHandler(async (req, res) => {
 // @route   GET /api/v1/notifications/smtp-status
 // @access  Admin
 export const getSmtpStatus = asyncHandler(async (req, res) => {
-    reconfigureTransporter();
     const configStatus = getSmtpConfigStatus();
     const verification = await verifySmtpConnection();
 
@@ -589,7 +587,6 @@ export const getSmtpStatus = asyncHandler(async (req, res) => {
 // @route   POST /api/v1/notifications/smtp-test-email
 // @access  Admin
 export const sendSmtpTestEmail = asyncHandler(async (req, res) => {
-    reconfigureTransporter();
     const { testEmail } = req.body;
 
     if (!testEmail || !validateEmailAddress(testEmail)) {

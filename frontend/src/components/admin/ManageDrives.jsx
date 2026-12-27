@@ -323,6 +323,7 @@ export default function ManageDrives({
   }, [drives, searchTerm, jobTypeFilter, statusFilter]);
 
   const handleSubmit = async (e) => {
+    const prepareAlert = e.nativeEvent.submitter?.value === "prepare-alert";
     e.preventDefault();
     if (!formData.company) {
       toast.error("Please select a recruiting company");
@@ -401,6 +402,7 @@ export default function ManageDrives({
         graduationYear: Number(formData.graduationYear),
       };
 
+      let created;
       if (jdFile) {
         const multipartData = new FormData();
         Object.entries(payload).forEach(([key, val]) => {
@@ -413,15 +415,16 @@ export default function ManageDrives({
           }
         });
         multipartData.append("jdPdf", jdFile);
-        await onCreateDrive(multipartData);
+        created = await onCreateDrive(multipartData);
       } else {
-        await onCreateDrive(payload);
+        created = await onCreateDrive(payload);
       }
 
       setModalVisible(false);
       setFormData(getDefaultFormData());
       setJdFile(null);
       toast.success("Placement drive published successfully!");
+      if (prepareAlert && created?._id) onAlertEligible?.(created._id);
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to create placement drive");
     } finally {
@@ -779,10 +782,16 @@ export default function ManageDrives({
                     <span>View Applicants</span>
                   </button>
 
-                  {onAlertEligible && isActive && !d.isPlacementCompleted && Date.parse(d.applicationDeadline) > Date.now() && (
+                  {onAlertEligible && isActive && !d.isPlacementCompleted && (
                     <button
                       type="button"
-                      onClick={() => onAlertEligible(d._id)}
+                      onClick={() => {
+                        if (Date.parse(d.applicationDeadline) <= Date.now()) {
+                          toast.error("This drive’s application deadline has passed.");
+                          return;
+                        }
+                        onAlertEligible(d._id);
+                      }}
                       className="min-h-9 rounded-lg bg-indigo-50 px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
                     >
                       Alert eligible students
@@ -1829,6 +1838,16 @@ export default function ManageDrives({
                     ? (submitting ? "Saving..." : "Save Changes")
                     : (submitting ? "Publishing..." : "Publish Drive")}
                 </button>
+                {!editingDrive && onAlertEligible && (
+                  <button
+                    type="submit"
+                    value="prepare-alert"
+                    disabled={submitting}
+                    className="rounded-xl border border-blue-200 px-4 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                  >
+                    Publish &amp; review alert
+                  </button>
+                )}
               </div>
             </form>
           </div>

@@ -48,6 +48,7 @@ export let mailShouldFail = () => false;
 export const setMailFailure = (fn) => { mailShouldFail = fn; };
 export const installMailMock = () => {
     resetTransporterForTesting({
+        verify: async () => true,
         sendMail: async (opts) => {
             if (mailShouldFail(opts)) {
                 const err = new Error("SMTP connection timed out");

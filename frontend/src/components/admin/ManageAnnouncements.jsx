@@ -23,12 +23,13 @@ import {
   broadcastAnnouncement,
   getScheduledReminders,
   getSmtpStatus,
+  sendSmtpTestEmail,
 } from "../../services/notificationService";
 import { getPublicDepartments } from "../../services/authService";
 import { getAllPlacementSessions } from "../../services/sessionService";
 import { getAllStudentProfiles } from "../../services/adminService";
 
-export default function ManageAnnouncements({ drives = [], students = [], initialDrive }) {
+export default function ManageAnnouncements({ drives = [], students = [], initialDrive, initialDriveId }) {
   const [activeSubTab, setActiveSubTab] = useState("compose"); // "compose" | "reminders"
 
   // Form State
@@ -37,10 +38,10 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
     ? `You meet the eligibility criteria for ${initialDrive.jobTitle}. Open Placement Drives in CampusFlow to review the role and apply by ${new Date(initialDrive.applicationDeadline).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", timeZoneName: "short" })}.`
     : "");
   const [priority, setPriority] = useState("announcement"); // "announcement" | "urgent"
-  const [targetAudience, setTargetAudience] = useState(initialDrive ? "drive_eligible" : "all");
+  const [targetAudience, setTargetAudience] = useState(initialDriveId ? "drive_eligible" : "all");
   const [targetProgramCode, setTargetProgramCode] = useState("");
   const [targetSessionId, setTargetSessionId] = useState("");
-  const [selectedDriveId, setSelectedDriveId] = useState(initialDrive?._id || "");
+  const [selectedDriveId, setSelectedDriveId] = useState(initialDriveId || "");
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [studentSearchTerm, setStudentSearchTerm] = useState("");
@@ -65,6 +66,8 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
   // SMTP Status State
   const [smtpData, setSmtpData] = useState(null);
   const [loadingSmtp, setLoadingSmtp] = useState(false);
+  const [testEmail, setTestEmail] = useState("");
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
 
   // Sync passed students prop or fetch if empty
   useEffect(() => {
@@ -177,6 +180,20 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
   useEffect(() => {
     loadSmtpStatus();
   }, [loadSmtpStatus]);
+
+  const handleTestEmail = async (event) => {
+    event.preventDefault();
+    if (sendingTestEmail) return;
+    setSendingTestEmail(true);
+    try {
+      await sendSmtpTestEmail(testEmail.trim());
+      toast.success("Mail provider accepted the test email. Check the recipient inbox.");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "The test email could not be sent.");
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
 
   // Toggle delivery channels
   const toggleChannel = (ch) => {
@@ -486,7 +503,7 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
                     >
                       <option value="">-- Choose recruitment drive --</option>
                       {drives.filter((drive) => targetAudience !== "drive_eligible" ||
-                        (drive.isActive && !drive.isPlacementCompleted && Date.parse(drive.applicationDeadline) > Date.now())).map((d) => (
+                        (drive.isActive && !drive.isPlacementCompleted)).map((d) => (
                         <option key={d._id} value={d._id}>
                           {d.company?.companyName || "Drive"} — {d.jobTitle}
                         </option>
@@ -706,11 +723,10 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
               <div className="pt-2">
                 <button
                   type="button"
-                  disabled={!title.trim() || !message.trim() || submitting}
+                  disabled={!title.trim() || !message.trim() || submitting || loadingPreview || !previewData?.totalEligibleRecipients}
                   onClick={() => {
-                    loadSmtpStatus();
-                    if (!loadingPreview && previewData?.totalEligibleRecipients) setIsReviewOpen(true);
-                    else toast.error("Choose an audience with matching students before reviewing.");
+                    if (channels.includes("email")) loadSmtpStatus();
+                    setIsReviewOpen(true);
                   }}
                   className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -738,7 +754,7 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
               </div>
 
               <div>
-                <div className="text-3xl font-black text-slate-900 tracking-tight">
+                <div aria-live="polite" className="text-3xl font-black text-slate-900 tracking-tight">
                   {loadingPreview ? "..." : previewData?.totalEligibleRecipients ?? 0}
                 </div>
                 <div className="text-xs text-slate-500 mt-0.5 font-medium">
@@ -797,6 +813,24 @@ export default function ManageAnnouncements({ drives = [], students = [], initia
                 </div>
               )}
             </div>
+
+            <form onSubmit={handleTestEmail} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+              <label htmlFor="placement-test-email" className="block text-sm font-bold text-slate-900">
+                Test email delivery
+              </label>
+              <input
+                id="placement-test-email"
+                type="email"
+                required
+                value={testEmail}
+                onChange={(event) => setTestEmail(event.target.value)}
+                placeholder="name@college.edu"
+                className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"
+              />
+              <button type="submit" disabled={sendingTestEmail} className="cf-btn cf-btn-ghost">
+                {sendingTestEmail ? "Sending test…" : "Send test email"}
+              </button>
+            </form>
 
             {/* Information Callout */}
             <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 to-indigo-50/30 p-5 space-y-2">
